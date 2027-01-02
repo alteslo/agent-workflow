@@ -22,7 +22,7 @@ python3 <каталог-скилла>/scripts/init_agent_docs.py --root <пут�
 ```
 
 Процедура:
-1. Создаёт отсутствующие `agent/PLAN.md`, `PROGRESS.md`, `JOURNAL.md`, `ARCHIVE.md`, `BACKLOG.md`, `adr/README.md` и `agent/scripts/check_docs.py` из `assets/`, а также каталог `agent/specs/`. Каталог `agent/journal/` не создаётся — он появляется при первой ротации журнала.
+1. Создаёт отсутствующие `agent/PLAN.md`, `PROGRESS.md`, `CONTEXT.md`, `JOURNAL.md`, `ARCHIVE.md`, `BACKLOG.md`, `adr/README.md` и `agent/scripts/check_docs.py` из `assets/`, а также каталог `agent/specs/`. `agent/DOMAIN.md` не создаётся — файл создаётся лениво из `assets/DOMAIN.md` при необходимости. Каталог `agent/journal/` не создаётся — он появляется при первой ротации журнала.
 2. Существующие файлы не перезаписывает. Расхождение `agent/scripts/check_docs.py` с `assets/check_docs.py` показывает diff и обновляет только по `--sync-scripts`.
 3. Если `AGENTS.md` отсутствует, создаёт его из заголовка `assets/AGENTS.md` и раздела `assets/AGENTS-workflow-section.md`.
 4. Если `AGENTS.md` существует и не содержит раздела `## Workflow`, показывает unified diff и запрашивает подтверждение; при согласии дописывает раздел из `assets/AGENTS-workflow-section.md`.
