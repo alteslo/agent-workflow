@@ -14,3 +14,14 @@
 Проверка: `python3 agent/scripts/check_docs.py`; `python3 -m unittest discover -s tests`.
 
 Критерий приёмки: скилл 2.3.0 содержит процедуру «Проверить план» (полный текст в `references/plan-review.md`) и шаги работы с `CONTEXT.md`, `DOMAIN.md` и таблицей «Read before changing»; валидатор проверяет структуру необязательных файлов по `agent/specs/0001-context-domain.md` и пути таблицы при их наличии; `init_agent_docs.py` создаёт `CONTEXT.md` и не создаёт `DOMAIN.md`; тесты и `check_docs.py` проходят; коммит и тег `v2.3.0` созданы по команде пользователя.
+
+## Этап 2 — Сокращение SKILL.md
+
+Цель: сократить `SKILL.md` устранением дублирования без изменений кода, шаблонов и тестов; выпустить версию 2.3.1.
+
+- 2.1 Сократить `SKILL.md` по решениям ADR-0002: вводный абзац — правила чтения `agent/DOMAIN.md` перед каждой процедурой и чтения `agent/JOURNAL.md` первыми 10 строками; убрать дубли в шаге 1 «Взять задачу», шагах 3, 4 и 6 «Закрыть задачу», шаге 4 «Новый ADR», шагах 4–6 «Спланировать этап», разделах «Проверить план» и «Проверить документы»; шаг 5 «Спланировать этап» — ссылка на шаг 6 «Новый ADR» — основание: ADR-0002/Q1, Q5–Q7; проверка: `python3 agent/scripts/check_docs.py && python3 -m unittest discover -s tests && test $(wc -c < SKILL.md) -le 9600 && test $(grep -c "правилам чтения доменных документов" SKILL.md) -eq 1 && test $(grep -c "AGENTS-workflow-section.md" SKILL.md) -eq 1 && test $(grep -c 'limit. 10' SKILL.md) -eq 1`.
+- 2.2 Выпустить версию 2.3.1: `metadata.version` в `SKILL.md`, проверить совпадение `agent/scripts/check_docs.py` с `assets/check_docs.py`, выполнить проверки; по команде пользователя — коммит и тег `v2.3.1` — основание: ADR-0002/Q9; проверка: `python3 agent/scripts/check_docs.py && python3 -m unittest discover -s tests`.
+
+Проверка: `python3 agent/scripts/check_docs.py`; `python3 -m unittest discover -s tests`.
+
+Критерий приёмки: `SKILL.md` ≤ 9 600 байт (было 10 961), три строки-правила встречаются по одному разу; `metadata.version` — 2.3.1; `check_docs.py` и 33 теста проходят; коммит и тег `v2.3.1` созданы по команде пользователя.
