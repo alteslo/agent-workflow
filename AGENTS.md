@@ -22,3 +22,4 @@
 |---|---|
 | Процесс работы с документами | `agent/adr/README.md`, `agent/specs/` |
 | Процедуры скилла (`SKILL.md`) | `agent/adr/0002-skill-md-size.md` |
+| Код скрипта (`assets/check_docs.py`, `scripts/init_agent_docs.py`) | `agent/adr/0003-close-task.md`, `agent/adr/0002-skill-md-size.md` |
