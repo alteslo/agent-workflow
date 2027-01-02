@@ -89,7 +89,7 @@ class CheckDocsTestCase(unittest.TestCase):
         """Создаёт свежий agent/ из шаблонов assets/."""
         (self.agent_dir / "adr").mkdir(parents=True)
         (self.agent_dir / "scripts").mkdir()
-        for name in ("PLAN.md", "PROGRESS.md", "JOURNAL.md", "ARCHIVE.md", "BACKLOG.md"):
+        for name in ("PLAN.md", "PROGRESS.md", "JOURNAL.md", "ARCHIVE.md", "BACKLOG.md", "CONTEXT.md", "DOMAIN.md"):
             shutil.copyfile(ASSETS_DIR / name, self.agent_dir / name)
         shutil.copyfile(ASSETS_DIR / "adr" / "README.md", self.agent_dir / "adr" / "README.md")
         shutil.copyfile(ASSETS_DIR / "check_docs.py", self.agent_dir / "scripts" / "check_docs.py")
@@ -286,6 +286,134 @@ class MoveStageFlagTests(CheckDocsTestCase):
         self.assertEqual(code, 1)
         self.assertEqual(lines, ["некорректная дата --date '2026-13-99'; ожидается YYYY-MM-DD"])
         self.assertEqual(self.snapshot(), before)
+
+
+class OptionalFilesTests(CheckDocsTestCase):
+    """Проверки CONTEXT.md и DOMAIN.md: отсутствие файлов, структура, ошибки."""
+
+    def test_optional_files_absent(self):
+        self.build_agent_from_templates()
+        (self.agent_dir / "CONTEXT.md").unlink()
+        (self.agent_dir / "DOMAIN.md").unlink()
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual((code, lines), (0, ["OK"]))
+
+    def test_context_empty_definition(self):
+        self.build_agent_from_templates()
+        (self.agent_dir / "CONTEXT.md").write_text(
+            "# Глоссарий\n\n## Область\n\n### Термин\n- Определение:\n- _Avoid_: синоним\n",
+            encoding="utf-8",
+        )
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines,
+            [
+                "agent/CONTEXT.md:6: пустое значение в строке «- Определение:» у термина «Термин»",
+                "Ошибок: 1",
+            ],
+        )
+
+    def test_context_missing_term(self):
+        self.build_agent_from_templates()
+        (self.agent_dir / "CONTEXT.md").write_text("# Глоссарий\n\n## Область\n", encoding="utf-8")
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertEqual(lines, ["agent/CONTEXT.md:3: в разделе «Область» нет терминов", "Ошибок: 1"])
+
+    def test_context_missing_fields(self):
+        self.build_agent_from_templates()
+        (self.agent_dir / "CONTEXT.md").write_text("# Глоссарий\n\n## Область\n\n### Термин\n", encoding="utf-8")
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines,
+            [
+                "agent/CONTEXT.md:5: у термина «Термин» нет строки «- Определение:»",
+                "agent/CONTEXT.md:5: у термина «Термин» нет строки «- _Avoid_:»",
+                "Ошибок: 2",
+            ],
+        )
+
+    def test_domain_invalid_structure(self):
+        self.build_agent_from_templates()
+        (self.agent_dir / "DOMAIN.md").write_text(
+            "# Доменные документы\n\n## Источники\n\n- `agent/CONTEXT.md` — термины.\n\n## Правила\n\n1. Одно правило.\n",
+            encoding="utf-8",
+        )
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines,
+            [
+                "agent/DOMAIN.md:3: в разделе «## Источники» нет пункта с путём «agent/adr/»",
+                "agent/DOMAIN.md:3: в разделе «## Источники» нет пункта с путём «agent/specs/»",
+                "agent/DOMAIN.md:7: в разделе «## Правила» меньше двух пунктов списка (1)",
+                "Ошибок: 3",
+            ],
+        )
+
+
+class AgentsTableTests(CheckDocsTestCase):
+    """Проверка путей таблицы «Read before changing» в AGENTS.md."""
+
+    def write_agents(self, content: str) -> None:
+        (self.root / "AGENTS.md").write_text(content, encoding="utf-8")
+
+    def test_valid_table(self):
+        self.build_agent_from_templates()
+        (self.agent_dir / "specs").mkdir()
+        self.write_agents(
+            "## Workflow\n\n### Read before changing\n\n| Change area | Read first |\n|---|---|\n| Документы | `agent/PLAN.md`, `agent/specs/` |\n"
+        )
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual((code, lines), (0, ["OK"]))
+
+    def test_missing_path(self):
+        self.build_agent_from_templates()
+        self.write_agents(
+            "## Workflow\n\n### Read before changing\n\n| Change area | Read first |\n|---|---|\n| Документы | `agent/PLAN.md`, `agent/missing.md` |\n"
+        )
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertEqual(lines, ["AGENTS.md:7: путь «agent/missing.md» не найден относительно корня репозитория", "Ошибок: 1"])
+
+    def test_bad_header(self):
+        self.build_agent_from_templates()
+        self.write_agents(
+            "## Workflow\n\n### Read before changing\n\n| Область | Документы |\n|---|---|\n| Документы | `agent/PLAN.md` |\n"
+        )
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines,
+            [
+                "AGENTS.md:5: таблица «Read before changing» должна иметь колонки «Change area» и «Read first»",
+                "Ошибок: 1",
+            ],
+        )
+
+    def test_paths_require_backticks(self):
+        self.build_agent_from_templates()
+        self.write_agents(
+            "## Workflow\n\n### Read before changing\n\n| Change area | Read first |\n|---|---|\n| Документы | agent/PLAN.md |\n"
+        )
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines,
+            [
+                "AGENTS.md:7: в ячейке «Read first» текст вне обратных кавычек: 'agent/PLAN.md'",
+                "AGENTS.md:7: в ячейке «Read first» нет путей в обратных кавычках",
+                "Ошибок: 2",
+            ],
+        )
+
+    def test_no_table_skipped(self):
+        self.build_agent_from_templates()
+        self.write_agents("## Workflow\n\n- правило\n")
+        code, lines = self.run_main("--root", str(self.root))
+        self.assertEqual((code, lines), (0, ["OK"]))
 
 
 class TemplatesRunTests(CheckDocsTestCase):

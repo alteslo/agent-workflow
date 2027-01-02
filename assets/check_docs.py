@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Валидатор документов каталога agent/.
 
-Проверяет инварианты PLAN.md, PROGRESS.md, ARCHIVE.md, JOURNAL.md, journal/ и BACKLOG.md, а также ADR.
+Проверяет инварианты PLAN.md, PROGRESS.md, ARCHIVE.md, JOURNAL.md, journal/ и BACKLOG.md, а также ADR,
+необязательные CONTEXT.md и DOMAIN.md и пути таблицы «Read before changing» в AGENTS.md.
 Флаг --adr печатает исходное решение и поправки по вопросам ADR без проверки документов.
 Флаг --rotate до проверки переносит строки предыдущих месяцев JOURNAL.md в journal/YYYY-MM.md при превышении порога.
 Флаг --move-stage переносит блок этапа PLAN.md → ARCHIVE.md, обновляет PROGRESS.md и выполняет проверку документов.
@@ -38,6 +39,9 @@ ARCHIVE_FILE = "ARCHIVE.md"
 JOURNAL_FILE = "JOURNAL.md"
 JOURNAL_DIR = "journal"
 BACKLOG_FILE = "BACKLOG.md"
+CONTEXT_FILE = "CONTEXT.md"
+DOMAIN_FILE = "DOMAIN.md"
+AGENTS_FILE = "AGENTS.md"
 ADR_DIR = "adr"
 ADR_README = "README.md"
 
@@ -53,6 +57,16 @@ STAGES_TABLE_HEADING = "## Статусы этапов"
 STAGES_TABLE_HEADER = "| Этап |"
 CONSEQUENCES_HEADING = "## Последствия"
 BACKLOG_COLUMNS = ("источник", "описание", "приоритет", "связь с этапом")
+
+CONTEXT_TITLE = "# Глоссарий"
+DOMAIN_TITLE = "# Доменные документы"
+CONTEXT_DEFINITION_PREFIX = "- Определение:"
+CONTEXT_AVOID_PREFIX = "- _Avoid_:"
+DOMAIN_SOURCES_HEADING = "## Источники"
+DOMAIN_RULES_HEADING = "## Правила"
+DOMAIN_SOURCES = ("agent/CONTEXT.md", "agent/adr/", "agent/specs/")
+AGENTS_TABLE_HEADING = "### Read before changing"
+AGENTS_TABLE_COLUMNS = ("Change area", "Read first")
 
 JOURNAL_LIMIT_FROM_FIELD = "- Лимит ячеек с:"
 JOURNAL_COLUMNS = ("Дата", "Сессия", "Что сделано", "Проверка")
@@ -86,6 +100,9 @@ ADR_QUESTION_RE = re.compile(r"\bQ(\d+)\b")
 ADR_DECISIONS_HEADING = "## Решения"
 ADR_AMENDMENT_HEADINGS = ("## Поправки", "## Дополнения")
 ADR_DECISION_ROW_RE = re.compile(r"^Q(\d+)\b")
+LIST_ITEM_RE = re.compile(r"^(?:[-*+]|\d+\.)\s+(.*)$")
+BACKTICK_RE = re.compile(r"`([^`]*)`")
+TABLE_SEPARATOR_CELL_RE = re.compile(r"^:?-{3,}:?$")
 
 # --- Вспомогательные структуры и функции ---
 
@@ -857,6 +874,204 @@ def check_backlog(agent_dir: Path, errors: list[Error]) -> None:
             errors.append(Error(path, 0, f"в таблице BACKLOG.md нет колонки «{column}»"))
 
 
+def first_nonempty_line(lines: list[str]) -> tuple[int, str] | None:
+    """Возвращает номер и текст первой непустой строки или None."""
+    for number, line in enumerate(lines, start=1):
+        if line.strip():
+            return number, line.strip()
+    return None
+
+
+def check_context(agent_dir: Path, errors: list[Error]) -> None:
+    """Проверяет структуру CONTEXT.md, если файл существует."""
+    path = agent_dir / CONTEXT_FILE
+    if not path.is_file():
+        return
+    lines = path.read_text(encoding="utf-8").splitlines()
+    first = first_nonempty_line(lines)
+    if first is None:
+        errors.append(Error(path, 0, f"файл пуст: первая непустая строка должна быть «{CONTEXT_TITLE}»"))
+        return
+    first_number, first_line = first
+    if first_line != CONTEXT_TITLE:
+        errors.append(Error(path, first_number, f"первая непустая строка должна быть «{CONTEXT_TITLE}»"))
+
+    area_line: int | None = None
+    area_title = ""
+    area_has_terms = False
+    areas = 0
+    term_line: int | None = None
+    term_title = ""
+    has_definition = False
+    has_avoid = False
+
+    def finish_term() -> None:
+        nonlocal term_line, term_title, has_definition, has_avoid
+        if term_line is None:
+            return
+        if not has_definition:
+            errors.append(Error(path, term_line, f"у термина «{term_title}» нет строки «{CONTEXT_DEFINITION_PREFIX}»"))
+        if not has_avoid:
+            errors.append(Error(path, term_line, f"у термина «{term_title}» нет строки «{CONTEXT_AVOID_PREFIX}»"))
+        term_line = None
+        term_title = ""
+        has_definition = False
+        has_avoid = False
+
+    def finish_area() -> None:
+        nonlocal area_line, area_title, area_has_terms
+        if area_line is None:
+            return
+        finish_term()
+        if not area_has_terms:
+            if area_title:
+                errors.append(Error(path, area_line, f"в разделе «{area_title}» нет терминов"))
+            else:
+                errors.append(Error(path, area_line, "в разделе области нет терминов"))
+        area_line = None
+        area_title = ""
+        area_has_terms = False
+
+    for number, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if stripped == "##" or stripped.startswith("## "):
+            finish_area()
+            areas += 1
+            area_line = number
+            area_title = stripped[3:].strip() if stripped.startswith("## ") else ""
+            area_has_terms = False
+            if not area_title:
+                errors.append(Error(path, number, "пустой заголовок области"))
+            continue
+        if stripped == "###" or stripped.startswith("### "):
+            if term_line is not None:
+                finish_term()
+            if area_line is None:
+                errors.append(Error(path, number, "термин вне раздела области"))
+            area_has_terms = True
+            term_line = number
+            term_title = stripped[4:].strip() if stripped.startswith("### ") else ""
+            has_definition = False
+            has_avoid = False
+            if not term_title:
+                errors.append(Error(path, number, "пустой заголовок термина"))
+            continue
+        if term_line is not None and stripped.startswith(CONTEXT_DEFINITION_PREFIX):
+            value = stripped[len(CONTEXT_DEFINITION_PREFIX) :].strip()
+            if not value:
+                errors.append(Error(path, number, f"пустое значение в строке «{CONTEXT_DEFINITION_PREFIX}» у термина «{term_title}»"))
+            has_definition = True
+        elif term_line is not None and stripped.startswith(CONTEXT_AVOID_PREFIX):
+            value = stripped[len(CONTEXT_AVOID_PREFIX) :].strip()
+            if not value:
+                errors.append(Error(path, number, f"пустое значение в строке «{CONTEXT_AVOID_PREFIX}» у термина «{term_title}»"))
+            has_avoid = True
+    finish_area()
+    if areas == 0:
+        errors.append(Error(path, 0, "нет разделов «## <область>»"))
+
+
+def check_domain(agent_dir: Path, errors: list[Error]) -> None:
+    """Проверяет структуру DOMAIN.md, если файл существует."""
+    path = agent_dir / DOMAIN_FILE
+    if not path.is_file():
+        return
+    lines = path.read_text(encoding="utf-8").splitlines()
+    first = first_nonempty_line(lines)
+    if first is None:
+        errors.append(Error(path, 0, f"файл пуст: первая непустая строка должна быть «{DOMAIN_TITLE}»"))
+        return
+    first_number, first_line = first
+    if first_line != DOMAIN_TITLE:
+        errors.append(Error(path, first_number, f"первая непустая строка должна быть «{DOMAIN_TITLE}»"))
+
+    sections: dict[str, tuple[int, list[tuple[int, str]]]] = {}
+    current: str | None = None
+    for number, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            current = stripped
+            sections.setdefault(current, (number, []))
+            continue
+        if current is None:
+            continue
+        match = LIST_ITEM_RE.match(stripped)
+        if match:
+            sections[current][1].append((number, match.group(1).strip()))
+
+    sources = sections.get(DOMAIN_SOURCES_HEADING)
+    if sources is None:
+        errors.append(Error(path, 0, f"нет раздела «{DOMAIN_SOURCES_HEADING}»"))
+    else:
+        items = sources[1]
+        for source in DOMAIN_SOURCES:
+            if not any(source in text for _line, text in items):
+                errors.append(Error(path, sources[0], f"в разделе «{DOMAIN_SOURCES_HEADING}» нет пункта с путём «{source}»"))
+
+    rules = sections.get(DOMAIN_RULES_HEADING)
+    if rules is None:
+        errors.append(Error(path, 0, f"нет раздела «{DOMAIN_RULES_HEADING}»"))
+    elif len(rules[1]) < 2:
+        errors.append(Error(path, rules[0], f"в разделе «{DOMAIN_RULES_HEADING}» меньше двух пунктов списка ({len(rules[1])})"))
+
+
+def is_table_separator(cells: list[str]) -> bool:
+    """Признак строки-разделителя Markdown-таблицы."""
+    return bool(cells) and all(TABLE_SEPARATOR_CELL_RE.match(cell.strip()) for cell in cells)
+
+
+def check_agents_table(root: Path, errors: list[Error]) -> None:
+    """Проверяет пути таблицы «Read before changing» в AGENTS.md, если таблица есть."""
+    path = root / AGENTS_FILE
+    if not path.is_file():
+        return
+    lines = path.read_text(encoding="utf-8").splitlines()
+    heading_index = next((index for index, line in enumerate(lines) if line.strip() == AGENTS_TABLE_HEADING), None)
+    if heading_index is None:
+        return
+    heading_number = heading_index + 1
+    index = heading_index + 1
+    while index < len(lines) and not lines[index].strip():
+        index += 1
+    if index >= len(lines) or not lines[index].strip().startswith("|"):
+        errors.append(Error(path, heading_number, f"под заголовком «{AGENTS_TABLE_HEADING}» нет таблицы"))
+        return
+    header_cells = split_journal_cells(lines[index].strip())
+    if tuple(header_cells) != AGENTS_TABLE_COLUMNS:
+        errors.append(Error(path, index + 1, "таблица «Read before changing» должна иметь колонки «Change area» и «Read first»"))
+        return
+    index += 1
+    if index < len(lines) and lines[index].strip().startswith("|") and is_table_separator(split_journal_cells(lines[index].strip())):
+        index += 1
+    while index < len(lines):
+        stripped = lines[index].strip()
+        if not stripped.startswith("|"):
+            break
+        cells = split_journal_cells(stripped)
+        if len(cells) != len(AGENTS_TABLE_COLUMNS):
+            errors.append(Error(path, index + 1, f"в строке таблицы «Read before changing» {len(cells)} ячеек вместо {len(AGENTS_TABLE_COLUMNS)}"))
+            index += 1
+            continue
+        paths = BACKTICK_RE.findall(cells[1])
+        outside = BACKTICK_RE.sub("", cells[1]).replace(",", "").strip()
+        if outside:
+            errors.append(Error(path, index + 1, f"в ячейке «Read first» текст вне обратных кавычек: {outside!r}"))
+        if not paths:
+            errors.append(Error(path, index + 1, "в ячейке «Read first» нет путей в обратных кавычках"))
+        for raw_path in paths:
+            value = raw_path.strip()
+            if not value:
+                errors.append(Error(path, index + 1, "пустой путь в ячейке «Read first»"))
+                continue
+            candidate = Path(value)
+            if candidate.is_absolute():
+                errors.append(Error(path, index + 1, f"путь «{value}» должен быть относительным от корня репозитория"))
+                continue
+            if not (root / candidate).exists():
+                errors.append(Error(path, index + 1, f"путь «{value}» не найден относительно корня репозитория"))
+        index += 1
+
+
 # --- Точка входа ---
 
 
@@ -935,6 +1150,9 @@ def main(argv: list[str] | None = None) -> int:
     adr_files = check_adr_files(adr_dir, errors)
     check_adr_links(agent_dir, adr_files, adr_dir, errors)
     check_backlog(agent_dir, errors)
+    check_context(agent_dir, errors)
+    check_domain(agent_dir, errors)
+    check_agents_table(root, errors)
 
     if errors:
         for error in errors:

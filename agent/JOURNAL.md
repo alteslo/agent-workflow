@@ -4,6 +4,7 @@
 
 | Дата | Сессия | Что сделано | Проверка |
 |------|--------|-------------|----------|
+| 2027-01-02 | Этап 1, задача 1.2 | Обновлены `assets/check_docs.py` и `agent/scripts/check_docs.py`: проверки структуры `CONTEXT.md` и `DOMAIN.md`, путей таблицы «Read before changing» в `AGENTS.md`; добавлены тесты в `tests/test_check_docs.py` | `python3 agent/scripts/check_docs.py` — OK; `python3 -m unittest discover -s tests` — 24 теста, OK |
 | 2027-01-02 | Этап 1, задача 1.1 | Обновлены `SKILL.md`, `README.md`, `assets/AGENTS-workflow-section.md`, `assets/PLAN.md`, `references/one-time.md`; созданы `assets/CONTEXT.md`, `assets/DOMAIN.md`, `references/plan-review.md` | `python3 agent/scripts/check_docs.py` — OK; `python3 -m unittest discover -s tests` — 14 тестов, OK |
 | 2026-12-30 | Опрос по уточнениям ADR-0001; Q23–Q28 | Записаны решения Q23–Q28: размещение `plan-review`, структура `CONTEXT.md` и `DOMAIN.md`, таблица, git-учёт, отчёт, будущий этап; обновлены ADR README, `PLAN.md`, `.gitignore`; создана спецификация | `python3 agent/scripts/check_docs.py` — OK |
 | 2026-12-30 | Дополнение ADR-0001/Q22 | Процедура `spec-review` переименована в `plan-review` («Проверить план»); обновлены `agent/adr/README.md` и `agent/PLAN.md` | `python3 agent/scripts/check_docs.py` — OK |
