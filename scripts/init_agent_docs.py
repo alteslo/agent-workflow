@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Инициализация структуры документов агента в проекте.
 
-Создаёт отсутствующие файлы из assets/ и каталог agent/specs/, не перезаписывает существующие.
-AGENTS.md собирается из заголовка assets/AGENTS.md и раздела
+Создаёт отсутствующие файлы из assets/ (включая agent/CONTEXT.md) и каталог agent/specs/,
+не перезаписывает существующие; agent/DOMAIN.md не создаёт. AGENTS.md собирается из заголовка assets/AGENTS.md и раздела
 assets/AGENTS-workflow-section.md; если файл существует без раздела «## Workflow»,
 показывает unified diff и запрашивает подтверждение. Существующий
 agent/scripts/check_docs.py сверяется с assets/check_docs.py: при расхождении
@@ -32,6 +32,7 @@ TEMPLATE_FILES = {
     "JOURNAL.md": "JOURNAL.md",
     "ARCHIVE.md": "ARCHIVE.md",
     "BACKLOG.md": "BACKLOG.md",
+    "CONTEXT.md": "CONTEXT.md",
     "adr/README.md": "adr/README.md",
     CHECK_DOCS_TARGET: CHECK_DOCS_SOURCE,
 }
