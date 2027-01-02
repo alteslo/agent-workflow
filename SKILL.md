@@ -2,7 +2,7 @@
 name: agent-workflow
 description: "Ведение документов агента в каталоге agent/: взять задачу, закрыть задачу, новый ADR, спланировать этап, проверить план, проверить документы, инициализировать структуру в новом проекте, мигрировать структуру 1.x → 2.0. Use when working with agent/PLAN.md, agent/PROGRESS.md, agent/JOURNAL.md, agent/adr/, agent/CONTEXT.md, agent/DOMAIN.md, or when asked to take the next task, close a task, create an ADR, plan a new stage, review a plan, check agent docs, initialize the agent workflow structure, or migrate it from 1.x."
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 # agent-workflow
