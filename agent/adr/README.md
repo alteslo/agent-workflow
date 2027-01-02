@@ -18,3 +18,4 @@
 | Номер | Файл | Дата | Тема | Вопросы | Статус |
 |-------|------|------|------|---------|--------|
 | ADR-0001 | [0001-agent-workflow-practices.md](0001-agent-workflow-practices.md) | 2026-12-30 | Практики рабочего процесса агента: CONTEXT.md, Read before changing, DOMAIN.md, plan-review | Q1–Q28 | действует |
+| ADR-0002 | [0002-skill-md-size.md](0002-skill-md-size.md) | 2027-01-02 | Сокращение SKILL.md: дедупликация и критерий размера | Q1–Q9 | действует |

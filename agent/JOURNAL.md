@@ -4,6 +4,7 @@
 
 | Дата | Сессия | Что сделано | Проверка |
 |------|--------|-------------|----------|
+| 2027-01-02 | Опрос ADR-0002; этап 2 запланирован | Создан ADR-0002 по опросу Q1–Q9 (сокращение `SKILL.md`, критерий ≤ 9 600 байт, версия 2.3.1); «Поправки» Q14 в ADR-0001; строка в `BACKLOG.md`; подраздел «Read before changing» в `AGENTS.md`; этап 2 «Сокращение SKILL.md» добавлен в `PLAN.md` и `PROGRESS.md` | `python3 agent/scripts/check_docs.py` — OK |
 | 2027-01-02 | Этап 1, задача 1.4 | Выпущена версия 2.3.0: `metadata.version` в `SKILL.md`; `agent/scripts/check_docs.py` совпадает с `assets/check_docs.py`; этап 1 перенесён в `ARCHIVE.md` | `python3 agent/scripts/check_docs.py` — OK; `python3 -m unittest discover -s tests` — 33 теста, OK |
 | 2027-01-02 | Этап 1, задача 1.3 | Обновлён `scripts/init_agent_docs.py`: создаёт `agent/CONTEXT.md` при отсутствии и не создаёт `agent/DOMAIN.md`; добавлены тесты `tests/test_init_agent_docs.py` | `python3 agent/scripts/check_docs.py` — OK; `python3 -m unittest discover -s tests` — 33 теста, OK |
 | 2027-01-02 | Этап 1, задача 1.2 | Обновлены `assets/check_docs.py` и `agent/scripts/check_docs.py`: проверки структуры `CONTEXT.md` и `DOMAIN.md`, путей таблицы «Read before changing» в `AGENTS.md`; добавлены тесты в `tests/test_check_docs.py` | `python3 agent/scripts/check_docs.py` — OK; `python3 -m unittest discover -s tests` — 24 теста, OK |
